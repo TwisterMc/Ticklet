@@ -44,7 +44,7 @@ private final class TimeSeparatorRowView: NSTableRowView {
         let height: CGFloat = separator == .hour ? 2 : 1
         let separatorY = isFlipped ? 0 : (bounds.height - height)
         let separatorRect = NSRect(x: 0, y: separatorY, width: bounds.width, height: height)
-        NSColor.controlAccentColor.withAlphaComponent(separator == .hour ? 0.7 : 0.3).setFill()
+        NSColor.controlAccentColor.withAlphaComponent(0.7).setFill()
         separatorRect.fill()
     }
 }
