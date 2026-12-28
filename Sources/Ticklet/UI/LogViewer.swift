@@ -59,9 +59,6 @@ final class LogViewerWindowController: NSWindowController, NSTableViewDataSource
     private let tableView = NSTableView()
     private let scroll = NSScrollView()
     private let datePicker = NSDatePicker()
-    private let calendarPicker = NSDatePicker()
-    private let calendarPopover = NSPopover()
-    private let calendarButton = NSButton()
     private let backButton = NSButton()
     private let forwardButton = NSButton()
     private let todayButton = NSButton(title: "Today", target: nil, action: nil)
@@ -192,39 +189,17 @@ final class LogViewerWindowController: NSWindowController, NSTableViewDataSource
         todayButton.setAccessibilityLabel("Go to today")
         content.addSubview(todayButton)
 
-        datePicker.datePickerStyle = .textFieldAndStepper
+        datePicker.datePickerStyle = .textField
         datePicker.datePickerElements = [.yearMonthDay]
+        datePicker.presentsCalendarOverlay = true
         datePicker.frame = NSRect(x: 150, y: content.bounds.height - 40, width: 200, height: 24)
         datePicker.autoresizingMask = [.minYMargin]
         datePicker.target = self
         datePicker.action = #selector(dateChanged)
         datePicker.dateValue = Date()
         datePicker.setAccessibilityLabel("Log date")
+        datePicker.setAccessibilityHelp("Select a date component to open the calendar.")
         content.addSubview(datePicker)
-
-        calendarPicker.datePickerStyle = .clockAndCalendar
-        calendarPicker.datePickerElements = [.yearMonthDay]
-        calendarPicker.target = self
-        calendarPicker.action = #selector(calendarDateChanged)
-        calendarPicker.setAccessibilityLabel("Choose log date")
-        calendarPicker.sizeToFit()
-
-        let calendarController = NSViewController()
-        calendarController.view = calendarPicker
-        calendarPopover.contentViewController = calendarController
-        calendarPopover.behavior = .transient
-
-        calendarButton.image = NSImage(systemSymbolName: "calendar", accessibilityDescription: "Choose log date")
-        calendarButton.imagePosition = .imageOnly
-        calendarButton.bezelStyle = .rounded
-        calendarButton.frame = NSRect(x: 354, y: content.bounds.height - 40, width: 28, height: 24)
-        calendarButton.autoresizingMask = [.minYMargin]
-        calendarButton.target = self
-        calendarButton.action = #selector(showCalendar)
-        calendarButton.toolTip = "Choose log date"
-        calendarButton.setAccessibilityLabel("Choose log date")
-        calendarButton.setAccessibilityHelp("Opens a calendar to choose the date to view.")
-        content.addSubview(calendarButton)
 
         // Refresh button to reload current day's logs
         refreshButton.title = "Refresh"
@@ -289,20 +264,6 @@ final class LogViewerWindowController: NSWindowController, NSTableViewDataSource
 
     @objc private func dateChanged() {
         load(date: datePicker.dateValue)
-    }
-
-    @objc private func showCalendar() {
-        if calendarPopover.isShown {
-            calendarPopover.performClose(nil)
-        } else {
-            calendarPicker.dateValue = datePicker.dateValue
-            calendarPopover.show(relativeTo: calendarButton.bounds, of: calendarButton, preferredEdge: .minY)
-        }
-    }
-
-    @objc private func calendarDateChanged() {
-        datePicker.dateValue = calendarPicker.dateValue
-        dateChanged()
     }
 
     @objc private func refreshLogs() {
