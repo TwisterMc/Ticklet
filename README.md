@@ -41,7 +41,7 @@ When Accessibility is enabled, Ticklet will be able to read window titles and pr
 - Automatically checks for updates.
 - The quit confirmation applies to Ticklet's menu commands. Quitting from the Dock or during a macOS shutdown, restart, or logout does not show a confirmation.
 - Includes a log viewer.
-  - Use the date controls (Back / Forward / Today) to navigate days.
+  - Use the date controls (Back / Forward / Today), edit the date, or choose a date from the calendar.
   - Click column headers to sort entries.
   - When sorted by **Time**, the viewer draws separators between hour blocks and subtler separators at half hours.
   - The **Duration** column shows a compact, human-friendly format (e.g., `30s`, `1m 30s`, `1h 30s`); the underlying CSV stores duration as seconds.
