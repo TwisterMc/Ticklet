@@ -3,6 +3,11 @@ import AppKit
 
 @MainActor
 final class ActivityTracker {
+    struct FocusedApplication {
+        let name: String
+        let processIdentifier: pid_t
+    }
+
     var pollInterval: TimeInterval = 1.0
     var debounceWindow: TimeInterval = 3.0
     var minEntryDuration: TimeInterval = 3.0
@@ -14,6 +19,8 @@ final class ActivityTracker {
     private var timer: Timer?
     private var eventMonitor: Any?
     private var currentEntry: ActivityEntry?
+    private var observationTask: Task<Void, Never>?
+    private var observationID: UUID?
 
     // pending observation that's waiting to become stable
     private var pendingObservation: (app: String, title: String, firstSeen: Date)?
@@ -23,10 +30,20 @@ final class ActivityTracker {
 
     // for testability, inject a clock
     private let now: () -> Date
+    private let focusedApplication: () -> FocusedApplication?
+    private let windowTitle: @Sendable (pid_t) -> String
 
-    init(now: @escaping () -> Date = { Date() }) {
+    init(
+        now: @escaping () -> Date = { Date() },
+        focusedApplication: @escaping () -> FocusedApplication? = {
+            guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+            return FocusedApplication(name: app.localizedName ?? "Unknown", processIdentifier: app.processIdentifier)
+        },
+        windowTitle: @escaping @Sendable (pid_t) -> String = ActivityTracker.windowTitle
+    ) {
         self.now = now
-
+        self.focusedApplication = focusedApplication
+        self.windowTitle = windowTitle
     }
 
     func start() {
@@ -39,19 +56,20 @@ final class ActivityTracker {
         // Only add the global event monitor once
         if eventMonitor == nil {
             eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] _ in
-                self?.lastUserActivity = self?.now() ?? Date()
+                guard let self else { return }
+                self.recordUserActivity(at: self.now())
             }
         }
 
-        // Initialize current entry based on current frontmost app
-        if let (app, title) = currentFocusedAppAndTitle() {
-            currentEntry = ActivityEntry(appName: app, windowTitle: title, startTime: now())
-        }
+        requestObservation(at: now(), initial: true)
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        observationID = nil
+        observationTask?.cancel()
+        observationTask = nil
         if let m = eventMonitor {
             NSEvent.removeMonitor(m)
             eventMonitor = nil
@@ -76,6 +94,10 @@ final class ActivityTracker {
         if timer != nil {
             scheduleTimer()
         }
+    }
+
+    func recordUserActivity(at time: Date) {
+        lastUserActivity = time
     }
 
     // Method useful for tests: observe an incoming state at a given time
@@ -146,18 +168,38 @@ final class ActivityTracker {
             return
         }
 
-        guard let (app, title) = currentFocusedAppAndTitle() else { return }
-        observe(app: app, windowTitle: title, at: t)
+        requestObservation(at: t)
     }
 
-    // Accessibility helper: returns (appName, windowTitle) for the frontmost app when available
-    private func currentFocusedAppAndTitle() -> (String, String)? {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
-        let appName = app.localizedName ?? "Unknown"
+    private func requestObservation(at time: Date, initial: Bool = false) {
+        guard observationTask == nil, let app = focusedApplication() else { return }
+        let id = UUID()
+        observationID = id
+        let getTitle = windowTitle
+        let wasIdle = currentEntry?.appName == "[IDLE]"
+        observationTask = Task { [weak self] in
+            let title = await Task.detached(priority: .utility) {
+                getTitle(app.processIdentifier)
+            }.value
+            guard let self, self.observationID == id else { return }
+            self.observationTask = nil
+            self.observationID = nil
+            // A lookup started before idle must not resume tracking after the idle transition.
+            guard (wasIdle || self.currentEntry?.appName != "[IDLE]"),
+                  self.focusedApplication()?.processIdentifier == app.processIdentifier else { return }
 
-        let pid = app.processIdentifier
+            if initial {
+                self.currentEntry = ActivityEntry(appName: app.name, windowTitle: title, startTime: time)
+            } else {
+                let lastActivity = self.lastUserActivity
+                self.observe(app: app.name, windowTitle: title, at: time)
+                self.lastUserActivity = max(self.lastUserActivity, lastActivity)
+            }
+        }
+    }
+
+    nonisolated private static func windowTitle(for pid: pid_t) -> String {
         let appElement = AXUIElementCreateApplication(pid)
-        // Prevent a stalled target app from blocking the main thread for more than 100ms
         AXUIElementSetMessagingTimeout(appElement, 0.1)
 
         func attributeString(_ attribute: CFString, from element: AXUIElement) -> String? {
@@ -266,29 +308,29 @@ final class ActivityTracker {
         var focusedWindow: CFTypeRef?
         if AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focusedWindow) == .success,
            let ref = focusedWindow, CFGetTypeID(ref) == AXUIElementGetTypeID() {
-            if let t = titleFromElement(ref as! AXUIElement) { return (appName, t) }
+            if let t = titleFromElement(ref as! AXUIElement) { return t }
         }
 
         // Fallback to main window
         var mainWindow: CFTypeRef?
         if AXUIElementCopyAttributeValue(appElement, kAXMainWindowAttribute as CFString, &mainWindow) == .success,
            let ref = mainWindow, CFGetTypeID(ref) == AXUIElementGetTypeID() {
-            if let t = titleFromElement(ref as! AXUIElement) { return (appName, t) }
+            if let t = titleFromElement(ref as! AXUIElement) { return t }
         }
         
         // For apps with multiple windows but no focused/main window, try the windows list
         var windowsRef: CFTypeRef?
         if AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &windowsRef) == .success, let windows = windowsRef as? [AXUIElement], !windows.isEmpty {
             // Try first visible window (often the frontmost)
-            if let t = titleFromElement(windows[0]) { return (appName, t) }
+            if let t = titleFromElement(windows[0]) { return t }
         }
 
         // Try getting a title from the application itself (menu bar apps, status items)
         if let title = titleFromElement(appElement) {
-            return (appName, title)
+            return title
         }
 
         // Last resort: return app name with empty title
-        return (appName, "")
+        return ""
     }
 }
