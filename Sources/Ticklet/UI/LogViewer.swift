@@ -27,10 +27,10 @@ private class KeyboardAwareView: NSView {
     }
 }
 
-private final class HourSeparatorRowView: NSTableRowView {
-    var showsHourSeparator = false {
+private final class TimeSeparatorRowView: NSTableRowView {
+    var separator: LogViewerWindowController.TimeSeparator? {
         didSet {
-            if showsHourSeparator != oldValue {
+            if separator != oldValue {
                 needsDisplay = true
             }
         }
@@ -39,17 +39,23 @@ private final class HourSeparatorRowView: NSTableRowView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
 
-        guard showsHourSeparator else { return }
+        guard let separator else { return }
 
-        let separatorY = isFlipped ? 0 : (bounds.height - 2)
-        let separatorRect = NSRect(x: 0, y: separatorY, width: bounds.width, height: 2)
-        NSColor.controlAccentColor.withAlphaComponent(0.7).setFill()
+        let height: CGFloat = separator == .hour ? 2 : 1
+        let separatorY = isFlipped ? 0 : (bounds.height - height)
+        let separatorRect = NSRect(x: 0, y: separatorY, width: bounds.width, height: height)
+        NSColor.controlAccentColor.withAlphaComponent(separator == .hour ? 0.7 : 0.3).setFill()
         separatorRect.fill()
     }
 }
 
 @MainActor
 final class LogViewerWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
+    enum TimeSeparator {
+        case hour
+        case halfHour
+    }
+
     private let tableView = NSTableView()
     private let scroll = NSScrollView()
     private let datePicker = NSDatePicker()
@@ -366,10 +372,10 @@ final class LogViewerWindowController: NSWindowController, NSTableViewDataSource
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        let identifier = NSUserInterfaceItemIdentifier("HourSeparatorRow")
-        let rowView = (tableView.makeView(withIdentifier: identifier, owner: self) as? HourSeparatorRowView) ?? HourSeparatorRowView()
+        let identifier = NSUserInterfaceItemIdentifier("TimeSeparatorRow")
+        let rowView = (tableView.makeView(withIdentifier: identifier, owner: self) as? TimeSeparatorRowView) ?? TimeSeparatorRowView()
         rowView.identifier = identifier
-        rowView.showsHourSeparator = shouldShowHourSeparator(forRow: row)
+        rowView.separator = timeSeparator(forRow: row)
         return rowView
     }
 
@@ -413,13 +419,18 @@ final class LogViewerWindowController: NSWindowController, NSTableViewDataSource
         return NSWorkspace.shared.icon(for: UTType.application)
     }
 
-    private func shouldShowHourSeparator(forRow row: Int) -> Bool {
-        guard row > 0, isSortedByStartTime else { return false }
+    private func timeSeparator(forRow row: Int) -> TimeSeparator? {
+        guard row > 0, isSortedByStartTime else { return nil }
+        return Self.timeSeparator(between: entries[row - 1].startTime, and: entries[row].startTime)
+    }
 
-        let calendar = Calendar.current
-        let previousHour = calendar.component(.hour, from: entries[row - 1].startTime)
-        let currentHour = calendar.component(.hour, from: entries[row].startTime)
-        return previousHour != currentHour
+    static func timeSeparator(between previous: Date, and current: Date, calendar: Calendar = .current) -> TimeSeparator? {
+        if calendar.dateInterval(of: .hour, for: previous) != calendar.dateInterval(of: .hour, for: current) {
+            return .hour
+        }
+        let previousHalf = calendar.component(.minute, from: previous) / 30
+        let currentHalf = calendar.component(.minute, from: current) / 30
+        return previousHalf != currentHalf ? .halfHour : nil
     }
 
     private var isSortedByStartTime: Bool {

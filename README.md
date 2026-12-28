@@ -43,7 +43,7 @@ When Accessibility is enabled, Ticklet will be able to read window titles and pr
 - Includes a log viewer.
   - Use the date controls (Back / Forward / Today) to navigate days.
   - Click column headers to sort entries.
-  - When sorted by **Time**, the viewer draws a separator between hour blocks for easier scanning.
+  - When sorted by **Time**, the viewer draws separators between hour blocks and subtler separators at half hours.
   - The **Duration** column shows a compact, human-friendly format (e.g., `30s`, `1m 30s`, `1h 30s`); the underlying CSV stores duration as seconds.
   - Each row shows the app name **with its icon** (when available) for easier scanning.
 - Logs are stored as CSVs iin your Application Support folder. Eac day iis a new CSV file.
