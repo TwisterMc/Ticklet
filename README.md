@@ -39,6 +39,7 @@ When Accessibility is enabled, Ticklet will be able to read window titles and pr
 - You can set the retention period for logs, delete all recorded history, and exclude specific apps from logging if desired. Default is to retain logs indefinitely and include all apps.
 - Enable **Use 12 or 24-hour time** in the log display.
 - Automatically checks for updates.
+- The quit confirmation applies to Ticklet's menu commands. Quitting from the Dock or during a macOS shutdown, restart, or logout does not show a confirmation.
 - Includes a log viewer.
   - Use the date controls (Back / Forward / Today) to navigate days.
   - Click column headers to sort entries.

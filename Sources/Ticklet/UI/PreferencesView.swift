@@ -181,6 +181,8 @@ private struct GeneralPrefsView: View {
                 Toggle("Automatically check for updates on launch", isOn: $automaticallyCheckForUpdates)
                 Toggle("Check for updates daily", isOn: $checkForUpdatesDaily)
                 Toggle("Confirm before quitting", isOn: $confirmBeforeQuit)
+                    .help("Applies to Ticklet's Quit menu commands. System and Dock quit requests do not show a confirmation.")
+                    .accessibilityHint("Applies to Ticklet's Quit menu commands, not system or Dock quit requests.")
             }
             Section {
                 HStack {

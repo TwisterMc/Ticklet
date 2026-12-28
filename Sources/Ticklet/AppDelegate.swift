@@ -159,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         appMenu.addItem(settingsItem)
         appMenu.addItem(.separator())
         let quitAppItem = NSMenuItem(title: "Quit \(appName)", action: #selector(quit), keyEquivalent: "q")
+        quitAppItem.target = self
         quitAppItem.image = NSImage(systemSymbolName: "power", accessibilityDescription: "Quit")
         appMenu.addItem(quitAppItem)
 
@@ -231,20 +232,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.alertStyle = .critical
             alert.runModal()
         }
-    }
-
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let confirmBeforeQuit = UserDefaults.standard.object(forKey: "confirmBeforeQuit") as? Bool ?? true
-        guard confirmBeforeQuit else {
-            return .terminateNow
-        }
-        let alert = NSAlert()
-        alert.messageText = "Quit Ticklet?"
-        alert.informativeText = "Activity will no longer be logged while Ticklet is not running."
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "Quit")
-        alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -489,6 +476,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func quit() {
+        let confirmBeforeQuit = UserDefaults.standard.object(forKey: "confirmBeforeQuit") as? Bool ?? true
+        if confirmBeforeQuit {
+            let alert = NSAlert()
+            alert.messageText = "Quit Ticklet?"
+            alert.informativeText = "Activity will no longer be logged while Ticklet is not running."
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "Quit")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
         NSApp.terminate(nil)
     }
 
