@@ -205,27 +205,11 @@ jobs:
 
       - name: Run tests
         if: steps.check.outputs.skipping == 'false'
+        timeout-minutes: 10
         run: |
-          # Final solution: accept tests pass and ignore post-run crash
           # Unset TOOLCHAINS to ensure we use system Xcode (not standalone toolchain)
           unset TOOLCHAINS
-          set +e  # Don't exit on error to capture xcodebuild's exit code
-          xcodebuild test \
-            -scheme Ticklet \
-            -destination 'platform=macOS'
-          TEST_EXIT=$?
-          set -e
-
-          # Exit code 5 (signal) is the XCTestCore crash AFTER tests pass
-          # Exit code 0 means clean success
-          # Any other exit code means real test failure
-          if [ $TEST_EXIT -eq 0 ] || [ $TEST_EXIT -eq 5 ]; then
-            echo "✓ Tests completed (exit code: $TEST_EXIT)"
-            exit 0
-          else
-            echo "✗ Tests failed (exit code: $TEST_EXIT)"
-            exit $TEST_EXIT
-          fi
+          swift test
 
       - name: Build (release)
         if: steps.check.outputs.skipping == 'false'
